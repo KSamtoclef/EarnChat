@@ -6,12 +6,15 @@ export interface Profile {
   email?: string | null;
   balance?: number | string | null;
   day?: number | null;
+  active_days_count?: number | null;
   chats?: number | null;
   shares?: number | null;
   kyc_done?: boolean | null;
   kyc_pending?: boolean | null;
+  kyc_status?: string | null;
   has_withdrawn?: boolean | null;
   is_admin?: boolean | null;
+  referral_code?: string | null;
   last_login?: string | null;
   [key: string]: unknown;
 }
@@ -67,6 +70,7 @@ export interface EarningTask {
   required: boolean;
   active: boolean;
   display_order: number;
+  minimum_seconds?: number | null;
 }
 
 export interface ReferralStats {
@@ -81,4 +85,10 @@ export interface WithdrawalReadiness {
   referrals: boolean;
   kyc: boolean;
   ready: boolean;
+  currentDays?: number;
+  currentBalance?: number;
+  currentReferrals?: number;
+  requiredDays?: number;
+  minimumBalance?: number;
+  requiredReferrals?: number;
 }
