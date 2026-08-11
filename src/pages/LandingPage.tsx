@@ -3,10 +3,20 @@ import { Link } from 'react-router-dom';
 import { useAppConfig } from '../context/AppConfigContext';
 import { money } from '../lib/format';
 
-const testimonials = [
-  { name: 'Chioma A.', location: 'Lagos', amount: 52000, quote: 'The process was clear from the dashboard and my payout arrived after review.' },
-  { name: 'Emeka O.', location: 'Abuja', amount: 58500, quote: 'I followed the daily requirements and tracked everything from my account.' },
-  { name: 'Fatima B.', location: 'Kano', amount: 51000, quote: 'I liked being able to see my progress and what I still needed to complete.' }
+// Preserved from the existing production records supplied with Earn Chat.
+// These are intentionally kept separate from the current programme rules because
+// some testimonials describe an earlier version of the earning journey.
+const memberRecords = [
+  { name: 'Emeka O.', location: 'Abuja', amount: 58000, quote: 'I told my brother and he thought I was joking. Now he is on Day 2 himself. The money is real.' },
+  { name: 'Ngozi C.', location: 'Enugu', amount: 50500, quote: 'I had tried so many sites before. This one is different. I did not miss a day and it paid off.' },
+  { name: 'Bola F.', location: 'Delta', amount: 53500, quote: 'My cousin sent me proof of payment first. Best decision I made this month to join.' }
+];
+
+const payoutRecords = [
+  { name: 'Chioma A.', location: 'Lagos', amount: 52000, method: 'Opay' },
+  { name: 'Emeka O.', location: 'Abuja', amount: 58500, method: 'GTBank' },
+  { name: 'Fatima B.', location: 'Kano', amount: 51000, method: 'Palmpay' },
+  { name: 'Tunde M.', location: 'Ibadan', amount: 55000, method: 'Access Bank' }
 ];
 
 export default function LandingPage() {
@@ -21,47 +31,55 @@ export default function LandingPage() {
         <Link className="button secondary" to="/login">Sign in</Link>
       </div>
       <div className="hero-facts">
-        <div><CalendarDays size={19} /><span><strong>{config.requiredDays} days</strong> minimum journey</span></div>
-        <div><UsersRound size={19} /><span><strong>{config.requiredReferrals} confirmed</strong> referrals</span></div>
-        <div><WalletCards size={19} /><span><strong>{money(config.minWithdrawal, config.currencySymbol)}</strong> default withdrawal minimum</span></div>
+        <div><CalendarDays size={19} /><span><strong>{config.requiredDays} days</strong> before first withdrawal</span></div>
+        <div><UsersRound size={19} /><span><strong>{config.requiredReferrals} referrals</strong> required by current settings</span></div>
+        <div><WalletCards size={19} /><span><strong>{money(config.minWithdrawal, config.currencySymbol)}</strong> current minimum</span></div>
       </div>
     </section>
 
     <section className="section-grid two-col">
       <div className="surface feature-copy">
         <span className="section-kicker">How it works</span>
-        <h2>A clearer path from signup to withdrawal.</h2>
-        <p>Earn Chat now uses guided sessions to explain the platform, available activities to build earnings, and a visible readiness checklist so you always know what comes next.</p>
+        <h2>A clear path from signup to withdrawal.</h2>
+        <p>Guided sessions explain the platform, available activities build your earnings, and your dashboard shows exactly what is still required before a withdrawal can be requested.</p>
         <div className="step-list">
           {[
-            ['1', 'Join and start your progress'],
-            ['2', 'Complete guided sessions and eligible activities'],
-            ['3', `Reach ${config.requiredReferrals} confirmed referrals`],
+            ['1', 'Create your account and open your dashboard'],
+            ['2', 'Complete eligible guided sessions and activities'],
+            ['3', `Build your referral progress toward the current ${config.requiredReferrals}-referral requirement`],
             ['4', 'Complete verification when required'],
-            ['5', 'Request withdrawal after all conditions are met']
+            ['5', 'Request withdrawal after every requirement is complete']
           ].map(([n, text]) => <div className="step-row" key={n}><span>{n}</span><strong>{text}</strong></div>)}
         </div>
       </div>
       <div className="surface trust-panel">
         <ShieldCheck size={28} />
         <span className="section-kicker">Account-first design</span>
-        <h2>Your dashboard is the source of truth.</h2>
-        <p>Balance, day progress, confirmed referrals, KYC status and withdrawal readiness are shown from your account state instead of scattered instructions.</p>
+        <h2>Your account state determines what happens next.</h2>
+        <p>Balance, active-day progress, referral progress, verification and withdrawal readiness are kept together instead of being spread across unrelated instructions.</p>
         <div className="mini-checks">
           <span><CheckCircle2 size={16} /> Clear next action</span>
-          <span><CheckCircle2 size={16} /> Progress tracking</span>
-          <span><CheckCircle2 size={16} /> Secure withdrawal review</span>
+          <span><CheckCircle2 size={16} /> Server-backed progress</span>
+          <span><CheckCircle2 size={16} /> Reviewed withdrawals</span>
         </div>
       </div>
     </section>
 
     <section className="landing-section">
-      <div className="section-heading"><div><span className="section-kicker">Member records</span><h2>Recent member experiences</h2></div><BadgeCheck size={22} /></div>
+      <div className="section-heading"><div><span className="section-kicker">Member records</span><h2>Experiences already recorded on Earn Chat</h2></div><BadgeCheck size={22} /></div>
+      <p className="section-note">Some records come from an earlier programme version, so their timing or requirements may differ from the current rules shown in your dashboard.</p>
       <div className="testimonial-grid">
-        {testimonials.map((item) => <article className="surface testimonial" key={item.name}>
+        {memberRecords.map((item) => <article className="surface testimonial" key={`${item.name}-${item.location}`}>
           <p>“{item.quote}”</p>
-          <div><strong>{item.name}</strong><span>{item.location} · {money(item.amount, config.currencySymbol)} payout record</span></div>
+          <div><strong>{item.name}</strong><span>{item.location} · {money(item.amount, config.currencySymbol)} recorded payout</span></div>
         </article>)}
+      </div>
+    </section>
+
+    <section className="landing-section">
+      <div className="section-heading"><div><span className="section-kicker">Payout records</span><h2>Recent records preserved from the existing site</h2></div><WalletCards size={22} /></div>
+      <div className="payout-record-grid">
+        {payoutRecords.map((item) => <div className="surface payout-record" key={`${item.name}-${item.method}`}><div><strong>{item.name}</strong><span>{item.location} · {item.method}</span></div><b>{money(item.amount, config.currencySymbol)}</b></div>)}
       </div>
     </section>
 
