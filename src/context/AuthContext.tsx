@@ -10,21 +10,53 @@ type AuthValue = {
   profile: Profile | null;
   loading: boolean;
   isAdmin: boolean;
-  signUp: (name: string, email: string, password: string, referrerId?: string | null) => Promise<{ error?: string }>;
+  signUp: (name: string, email: string, password: string, referralCode?: string | null) => Promise<{ error?: string }>;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
+const pendingReferralKey = 'earn_chat_pending_referral_code_v4';
+
+function keepReferralCode(code?: string | null) {
+  if (!code) return;
+  try { localStorage.setItem(pendingReferralKey, code.trim().toUpperCase()); } catch { /* non-critical */ }
+}
+
+function takeReferralCode() {
+  try { return localStorage.getItem(pendingReferralKey); } catch { return null; }
+}
+
+function clearReferralCode() {
+  try { localStorage.removeItem(pendingReferralKey); } catch { /* non-critical */ }
+}
+
+async function fetchProfile(userId: string) {
+  const result = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (result.error) throw result.error;
+  return result.data as Profile | null;
+}
 
 async function ensureProfile(user: User, fullName?: string) {
-  const existing = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-  if (existing.data) return existing.data as Profile;
-  const payload = { id: user.id, full_name: fullName || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Member', email: user.email || '', balance: 2000, day: 1 };
-  const created = await supabase.from('profiles').upsert(payload, { onConflict: 'id' }).select('*').single();
-  if (created.error) throw created.error;
-  return created.data as Profile;
+  const existing = await fetchProfile(user.id);
+  if (existing) return existing;
+
+  // The existing production database already exposes this secured RPC and owns
+  // signup-bonus/profile bootstrap logic. Do not recreate financial state in the browser.
+  const ensured = await supabase.rpc('ensure_my_profile', { p_full_name: fullName || user.user_metadata?.full_name || null });
+  if (ensured.error) throw ensured.error;
+
+  const created = await fetchProfile(user.id);
+  if (!created) throw new Error('Your account profile could not be prepared.');
+  return created;
+}
+
+async function applyPendingReferral() {
+  const code = takeReferralCode();
+  if (!code) return;
+  const result = await registerReferral(code);
+  if (!result.error) clearReferralCode();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -44,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const nextProfile = await ensureProfile(nextSession.user);
       setProfile(nextProfile);
+      await applyPendingReferral();
       let admin = Boolean(nextProfile.is_admin);
       if (!admin) {
         const result = await supabase.rpc('is_current_user_admin');
@@ -65,16 +98,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = async () => {
     if (!session?.user) return;
-    const { data } = await supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-    if (data) setProfile(data as Profile);
+    const data = await fetchProfile(session.user.id);
+    if (data) setProfile(data);
   };
 
-  const signUp = async (name: string, email: string, password: string, referrerId?: string | null) => {
-    const result = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { full_name: name.trim() } } });
+  const signUp = async (name: string, email: string, password: string, referralCode?: string | null) => {
+    keepReferralCode(referralCode);
+    const result = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: { data: { full_name: name.trim() } }
+    });
     if (result.error) return { error: result.error.message };
     if (result.data.user && result.data.session) {
-      try { await ensureProfile(result.data.user, name); } catch (error) { console.error(error); }
-      if (referrerId) await registerReferral(referrerId);
+      try {
+        await ensureProfile(result.data.user, name);
+        await applyPendingReferral();
+      } catch (error) {
+        console.error(error);
+      }
     }
     return {};
   };
