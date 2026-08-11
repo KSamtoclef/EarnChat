@@ -39,6 +39,8 @@ function loadScript(src: string, attrs: Record<string, string> = {}) {
   document.head.appendChild(script);
 }
 
+type IdleWindow = Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
+
 export function loadNonCriticalTracking() {
   const start = () => {
     if (!(window as unknown as { clarity?: unknown }).clarity) {
@@ -52,6 +54,7 @@ export function loadNonCriticalTracking() {
     }
     loadScript('https://mail-admin-six.vercel.app/mail-tracker.js', { 'data-endpoint': 'https://mail-admin-six.vercel.app/api/events', defer: 'true' });
   };
-  if ('requestIdleCallback' in window) (window as unknown as { requestIdleCallback: (cb: () => void, options?: { timeout: number }) => void }).requestIdleCallback(start, { timeout: 3000 });
+  const idle = (window as IdleWindow).requestIdleCallback;
+  if (typeof idle === 'function') idle(start, { timeout: 3000 });
   else window.setTimeout(start, 1800);
 }
