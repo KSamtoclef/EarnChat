@@ -1,4 +1,5 @@
 import { isMissingBackendObject, supabase } from '../lib/supabase';
+import type { GuidedSession } from '../types';
 
 export type AdminOverview = {
   users: number;
@@ -22,7 +23,6 @@ export async function loadAdminOverview(): Promise<AdminOverview> {
   }
   if (result.error && !isMissingBackendObject(result.error)) console.warn('Admin overview RPC failed:', result.error.message);
 
-  // Safe compatibility fallback against tables already confirmed in the production schema.
   const [profiles, withdrawals, presence] = await Promise.all([
     supabase.from('profiles').select('id,kyc_done,kyc_pending', { count: 'exact' }),
     supabase.from('withdrawal_requests').select('id,status'),
@@ -37,4 +37,34 @@ export async function loadAdminOverview(): Promise<AdminOverview> {
     referrals: 0,
     onlineNow: (presence.data || []).filter((row) => row.is_visible && new Date(row.last_seen).getTime() >= cutoff).length
   };
+}
+
+export async function loadAdminGuidedSessions(): Promise<GuidedSession[]> {
+  const { data, error } = await supabase.rpc('earn_chat_v4_admin_list_guided_sessions');
+  if (error) {
+    if (!isMissingBackendObject(error)) console.warn('Admin guided sessions load failed:', error.message);
+    return [];
+  }
+  return (Array.isArray(data) ? data : []) as GuidedSession[];
+}
+
+export async function saveAdminGuidedSession(session: GuidedSession) {
+  return supabase.rpc('earn_chat_v4_admin_save_guided_session', {
+    p_payload: {
+      id: session.id || null,
+      title: session.title,
+      description: session.description,
+      category: session.category,
+      reward_amount: session.reward_amount,
+      required_day: session.required_day,
+      repeatable: session.repeatable,
+      active: session.active,
+      display_order: session.display_order,
+      steps: session.steps
+    }
+  });
+}
+
+export async function deleteAdminGuidedSession(id: string) {
+  return supabase.rpc('earn_chat_v4_admin_delete_guided_session', { p_session_id: id });
 }
